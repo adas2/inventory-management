@@ -2,6 +2,7 @@
   <div class="profile-menu">
     <button
       class="profile-button"
+      :aria-label="currentUser.name"
       @click="toggleDropdown"
       @blur="handleBlur"
     >
@@ -124,10 +125,11 @@ const handleLogout = () => {
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  padding: 0.5rem 0.875rem;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
   background: white;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: all 0.2s ease;
   font-family: inherit;
@@ -277,5 +279,12 @@ const handleLogout = () => {
   border-radius: 12px;
   min-width: 20px;
   text-align: center;
+}
+
+/* Phone width: avatar only (name/chevron hidden; aria-label keeps the name accessible) */
+@media (max-width: 640px) {
+  .profile-button {
+    padding: 0 var(--space-1);
+  }
 }
 </style>

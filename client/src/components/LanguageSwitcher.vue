@@ -2,6 +2,8 @@
   <div class="language-switcher">
     <button
       class="language-button"
+      :aria-label="localeName"
+      :title="localeName"
       @click="toggleDropdown"
       @blur="handleBlur"
     >
@@ -97,10 +99,11 @@ const selectLanguage = (locale) => {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.5rem 0.875rem;
+  height: var(--control-height);
+  padding: 0 var(--space-3);
   background: white;
   border: 1px solid #e2e8f0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   transition: all 0.2s ease;
   font-family: inherit;
@@ -179,5 +182,17 @@ const selectLanguage = (locale) => {
 .check-icon {
   color: #2563eb;
   flex-shrink: 0;
+}
+
+/* Phone width: globe icon only (aria-label/title keep it accessible) */
+@media (max-width: 640px) {
+  .language-label,
+  .language-button .chevron {
+    display: none;
+  }
+
+  .language-button {
+    padding: 0 var(--space-2);
+  }
 }
 </style>
