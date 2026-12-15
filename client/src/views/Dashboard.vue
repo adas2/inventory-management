@@ -15,21 +15,19 @@
             <div class="kpi-header">
               <span class="kpi-label">{{ t('dashboard.kpi.inventoryTurnover') }}</span>
             </div>
-            <div class="kpi-value">4.2</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: 4.5 (-6.67%)</div>
-            <div class="kpi-progress-bar">
-              <div class="kpi-progress" style="width: 93.33%"></div>
-            </div>
+            <div class="kpi-value">&mdash;</div>
+            <div class="kpi-goal">{{ t('dashboard.kpi.notAvailable') }}</div>
+            <div class="kpi-progress-bar"></div>
           </div>
 
           <div class="kpi-card">
             <div class="kpi-header">
               <span class="kpi-label">{{ t('dashboard.kpi.ordersFulfilled') }}</span>
             </div>
-            <div class="kpi-value">{{ ordersData.fulfilled }}</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: {{ ordersData.goal }} ({{ calculatePercentage(ordersData.fulfilled, ordersData.goal) }}%)</div>
+            <div class="kpi-value">{{ ordersFulfilled }}</div>
+            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: {{ ordersGoal }} ({{ calculatePercentage(ordersFulfilled, ordersGoal) }}%)</div>
             <div class="kpi-progress-bar">
-              <div class="kpi-progress" :style="{ width: calculatePercentage(ordersData.fulfilled, ordersData.goal) + '%' }"></div>
+              <div class="kpi-progress" :style="{ width: Math.min(calculatePercentage(ordersFulfilled, ordersGoal), 100) + '%' }"></div>
             </div>
           </div>
 
@@ -38,9 +36,9 @@
               <span class="kpi-label">{{ t('dashboard.kpi.orderFillRate') }}</span>
             </div>
             <div class="kpi-value">{{ fillRate }}%</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: 95% ({{ fillRate - 95 > 0 ? '+' : '' }}{{ (fillRate - 95).toFixed(2) }}%)</div>
+            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: {{ fillRateGoal }}% ({{ fillRate - fillRateGoal > 0 ? '+' : '' }}{{ (fillRate - fillRateGoal).toFixed(2) }}%)</div>
             <div class="kpi-progress-bar">
-              <div class="kpi-progress success" :style="{ width: (fillRate / 95 * 100) + '%' }"></div>
+              <div class="kpi-progress success" :style="{ width: Math.min(fillRate / fillRateGoal * 100, 100) + '%' }"></div>
             </div>
           </div>
 
@@ -59,11 +57,9 @@
             <div class="kpi-header">
               <span class="kpi-label">{{ t('dashboard.kpi.avgProcessingTime') }}</span>
             </div>
-            <div class="kpi-value">2.8</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: 3.0 (-6.67%)</div>
-            <div class="kpi-progress-bar">
-              <div class="kpi-progress success" style="width: 93.33%"></div>
-            </div>
+            <div class="kpi-value">&mdash;</div>
+            <div class="kpi-goal">{{ t('dashboard.kpi.notAvailable') }}</div>
+            <div class="kpi-progress-bar"></div>
           </div>
         </div>
       </div>
@@ -180,7 +176,7 @@
                   <th>{{ t('dashboard.inventoryShortages.shortage') }}</th>
                   <th>{{ t('dashboard.inventoryShortages.daysDelayed') }}</th>
                   <th>{{ t('dashboard.inventoryShortages.priority') }}</th>
-                  <th>Actions</th>
+                  <th>{{ t('purchaseOrder.actions') }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -210,18 +206,18 @@
                   </td>
                   <td>
                     <button
-                      v-if="!item.purchase_order_id"
+                      v-if="!item.has_purchase_order"
                       @click.stop="openPOModal(item)"
                       class="po-button create"
                     >
-                      Create PO
+                      {{ t('purchaseOrder.createButton') }}
                     </button>
                     <button
                       v-else
                       @click.stop="viewPO(item)"
                       class="po-button view"
                     >
-                      View PO
+                      {{ t('purchaseOrder.viewButton') }}
                     </button>
                   </td>
                 </tr>
@@ -304,12 +300,14 @@ import { useI18n } from '../composables/useI18n'
 import { formatCurrency } from '../utils/currency'
 import ProductDetailModal from '../components/ProductDetailModal.vue'
 import BacklogDetailModal from '../components/BacklogDetailModal.vue'
+import PurchaseOrderModal from '../components/PurchaseOrderModal.vue'
 
 export default {
   name: 'Dashboard',
   components: {
     ProductDetailModal,
     BacklogDetailModal,
+    PurchaseOrderModal,
   },
   setup() {
     const { t, currentCurrency, translateProductName, translateWarehouse } = useI18n()
@@ -337,8 +335,17 @@ export default {
       getCurrentFilters
     } = useFilters()
 
-    const ordersData = ref({ fulfilled: 187, goal: 200 })
-    const fillRate = ref(96.8)
+    // KPIs come from the filtered dashboard summary (backend computes them from filtered orders)
+    const ordersFulfilled = computed(() => summary.value.orders_fulfilled ?? 0)
+    const fillRate = computed(() => summary.value.fill_rate ?? 0)
+    const fillRateGoal = 95
+
+    // Annual goal is 200 fulfilled orders. For a single month it is scaled like revenueGoal
+    // (annual / 12, rounded to a whole number of orders since a fraction of an order is meaningless).
+    const ordersGoal = computed(() => {
+      const annualGoal = 200
+      return selectedPeriod.value === 'all' ? annualGoal : Math.round(annualGoal / 12)
+    })
 
     const revenueGoal = computed(() => {
       // $800K per month, so if looking at all months (12 months), goal is 12 * 800K = 9.6M
@@ -561,9 +568,10 @@ export default {
     const loadData = async () => {
       try {
         loading.value = true
+        error.value = null
         const filters = getCurrentFilters()
 
-        const [summaryData, ordersData, inventoryData, backlogData] = await Promise.all([
+        const [summaryData, ordersResponse, inventoryData, backlogData] = await Promise.all([
           api.getDashboardSummary(filters),
           api.getOrders(filters),
           api.getInventory(filters),
@@ -571,7 +579,7 @@ export default {
         ])
 
         summary.value = summaryData
-        allOrders.value = ordersData
+        allOrders.value = ordersResponse
         inventoryItems.value = inventoryData
         allBacklogItems.value = backlogData
       } catch (err) {
@@ -582,6 +590,8 @@ export default {
     }
 
     const calculatePercentage = (value, goal) => {
+      // Guard against a zero goal (would produce Infinity/NaN)
+      if (!goal) return '0.00'
       return ((value / goal) * 100).toFixed(2)
     }
 
@@ -663,11 +673,11 @@ export default {
     }
 
     const handlePOCreated = (poData) => {
-      // Update the backlog item with the new PO ID
+      // Backend exposes only a has_purchase_order flag on backlog items; flip it so the
+      // button switches to "View PO". allBacklogItems is a deep ref, so this mutation is reactive.
       const item = allBacklogItems.value.find(b => b.id === poData.backlog_item_id)
       if (item) {
-        item.purchase_order_id = poData.id
-        item.purchase_order = poData
+        item.has_purchase_order = true
       }
       showPOModal.value = false
     }
@@ -684,8 +694,10 @@ export default {
       loading,
       error,
       summary,
-      ordersData,
+      ordersFulfilled,
+      ordersGoal,
       fillRate,
+      fillRateGoal,
       statusData,
       orderHealthMetrics,
       categoryData,
