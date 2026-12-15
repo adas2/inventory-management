@@ -6,6 +6,17 @@ export default {
     orders: '注文',
     finance: '財務',
     demandForecast: '需要予測',
+    reports: 'レポート',
+    // Sidebar section group labels
+    sections: {
+      main: 'メイン',
+      operations: 'オペレーション',
+      analytics: '分析'
+    },
+    expandSidebar: 'サイドバーを開く',
+    collapseSidebar: 'サイドバーを閉じる',
+    openNavigation: 'ナビゲーションを開く',
+    mainNavigation: 'メインナビゲーション',
     companyName: '触媒コンポーネンツ',
     subtitle: '在庫管理システム'
   },
