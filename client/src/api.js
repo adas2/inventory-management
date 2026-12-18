@@ -2,6 +2,16 @@ import axios from 'axios'
 
 const API_BASE_URL = 'http://localhost:8001/api'
 
+// Builds the shared order-filter query string ('all' means no filter)
+const buildOrderFilterParams = (filters = {}) => {
+  const params = new URLSearchParams()
+  if (filters.warehouse && filters.warehouse !== 'all') params.append('warehouse', filters.warehouse)
+  if (filters.category && filters.category !== 'all') params.append('category', filters.category)
+  if (filters.status && filters.status !== 'all') params.append('status', filters.status)
+  if (filters.month && filters.month !== 'all') params.append('month', filters.month)
+  return params
+}
+
 export const api = {
   async getInventory(filters = {}) {
     const params = new URLSearchParams()
@@ -96,6 +106,18 @@ export const api = {
 
   async createPurchaseOrder(purchaseOrderData) {
     const response = await axios.post(`${API_BASE_URL}/purchase-orders`, purchaseOrderData)
+    return response.data
+  },
+
+  async getQuarterlyReports(filters = {}) {
+    const params = buildOrderFilterParams(filters)
+    const response = await axios.get(`${API_BASE_URL}/reports/quarterly?${params.toString()}`)
+    return response.data
+  },
+
+  async getMonthlyTrends(filters = {}) {
+    const params = buildOrderFilterParams(filters)
+    const response = await axios.get(`${API_BASE_URL}/reports/monthly-trends?${params.toString()}`)
     return response.data
   },
 
